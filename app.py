@@ -23,6 +23,9 @@ if not SUPABASE_URL or not SUPABASE_KEY:
 
 supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
 
+CANCION_LECTURA_TRACK = "amid the sleeping trees"
+CANCION_LECTURA_ARTISTA = "hero"
+
 
 # ==========================================
 # --- FUNCIONES AUXILIARES ---
@@ -112,9 +115,8 @@ def cargar_datos():
 # ==========================================
 st.title("🎧 Mi Historial de Spotify")
 
-if st.sidebar.button("🔄 Actualizar datos"):
-    st.cache_data.clear()
-    st.rerun()
+if "excluir_lectura" not in st.session_state:
+    st.session_state.excluir_lectura = False
 
 df = cargar_datos()
 
@@ -122,32 +124,89 @@ if df.empty:
     st.warning("Aún no hay reproducciones registradas en la base de datos.")
     st.stop()
 
-st.sidebar.header("🔍 Filtros")
-
 min_date = df['fecha'].min()
 max_date = df['fecha'].max()
 
+if "date_range" not in st.session_state:
+    st.session_state.date_range = (min_date, max_date)
+if "artista_sel" not in st.session_state:
+    st.session_state.artista_sel = []
+if "cancion_sel" not in st.session_state:
+    st.session_state.cancion_sel = []
+
+
+def limpiar_filtros():
+    st.session_state.date_range = (min_date, max_date)
+    st.session_state.artista_sel = []
+    st.session_state.cancion_sel = []
+
+
+def alternar_lectura():
+    st.session_state.excluir_lectura = not st.session_state.excluir_lectura
+
+
+if st.sidebar.button("🔄 Actualizar datos", use_container_width=True):
+    st.cache_data.clear()
+    st.rerun()
+
+st.sidebar.button(
+    "🧹 Limpiar filtros",
+    on_click=limpiar_filtros,
+    use_container_width=True
+)
+
+etiqueta_lectura = (
+    "✅ Sin canción de lectura (activa)"
+    if st.session_state.excluir_lectura
+    else "📖 Ocultar canción de lectura"
+)
+st.sidebar.button(
+    etiqueta_lectura,
+    on_click=alternar_lectura,
+    use_container_width=True
+)
+
+st.sidebar.header("🔍 Filtros")
+
 date_range = st.sidebar.date_input(
     "Rango de fechas",
-    value=(min_date, max_date),
     min_value=min_date,
-    max_value=max_date
+    max_value=max_date,
+    key="date_range"
 )
+
+df_base = df.copy()
+if st.session_state.excluir_lectura:
+    mask_lectura = (
+        df_base['track_name'].fillna('').str.strip().str.lower().eq(CANCION_LECTURA_TRACK)
+        & df_base['artist_name'].fillna('').str.strip().str.lower().eq(CANCION_LECTURA_ARTISTA)
+    )
+    df_base = df_base[~mask_lectura]
 
 if isinstance(date_range, tuple) and len(date_range) == 2:
     start_date, end_date = date_range
-    df_filtered = df[(df['fecha'] >= start_date) & (df['fecha'] <= end_date)].copy()
+    df_filtered = df_base[(df_base['fecha'] >= start_date) & (df_base['fecha'] <= end_date)].copy()
 else:
-    df_filtered = df.copy()
+    df_filtered = df_base.copy()
 
 artistas_disponibles = sorted(df_filtered['artist_name'].dropna().unique().tolist())
-artista_sel = st.sidebar.multiselect("Filtrar por artista", options=artistas_disponibles)
+st.session_state.artista_sel = [a for a in st.session_state.artista_sel if a in artistas_disponibles]
+artista_sel = st.sidebar.multiselect(
+    "Filtrar por artista",
+    options=artistas_disponibles,
+    key="artista_sel"
+)
 
 if artista_sel:
     df_filtered = df_filtered[df_filtered['artist_name'].isin(artista_sel)]
 
 canciones_disponibles = sorted(df_filtered['track_name'].dropna().unique().tolist())
-cancion_sel = st.sidebar.multiselect("Filtrar por canción", options=canciones_disponibles)
+st.session_state.cancion_sel = [c for c in st.session_state.cancion_sel if c in canciones_disponibles]
+cancion_sel = st.sidebar.multiselect(
+    "Filtrar por canción",
+    options=canciones_disponibles,
+    key="cancion_sel"
+)
 
 if cancion_sel:
     df_filtered = df_filtered[df_filtered['track_name'].isin(cancion_sel)]
