@@ -41,6 +41,23 @@ def formatear_tiempo_total(ms):
     return f"{minutos}m"
 
 
+def formatear_tiempo_total_dias(ms):
+    if pd.isna(ms) or ms <= 0:
+        return "0m"
+    total_segundos = int(ms // 1000)
+    dias = total_segundos // 86400
+    horas = (total_segundos % 86400) // 3600
+    minutos = (total_segundos % 3600) // 60
+    partes = []
+    if dias > 0:
+        partes.append(f"{dias}d")
+    if horas > 0:
+        partes.append(f"{horas}h")
+    if minutos > 0 or not partes:
+        partes.append(f"{minutos}m")
+    return " ".join(partes)
+
+
 def formatear_duracion_cancion(ms):
     if pd.isna(ms) or ms <= 0:
         return "0:00"
@@ -220,7 +237,7 @@ if df_filtered.empty:
 # ==========================================
 total_reproducciones = len(df_filtered)
 total_ms = df_filtered['duration_ms'].sum() if 'duration_ms' in df_filtered.columns else 0
-tiempo_escuchado_formateado = formatear_tiempo_total(total_ms)
+tiempo_escuchado_formateado = formatear_tiempo_total_dias(total_ms)
 artistas_unicos = df_filtered['artist_name'].nunique()
 canciones_unicas = df_filtered['track_name'].nunique()
 
